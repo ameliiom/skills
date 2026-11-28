@@ -29,9 +29,10 @@ corrects every player on the next reload, with no migration).
 - **Block state sources** (`player_destroyed_block`) cover what a statistic can't tell: a crop only
   when fully grown (`"state": {"age": "7"}`), so planting and breaking seeds earns nothing.
 - Sources name an id or a tag (`#minecraft:logs`, `#c:ores`).
-- **Shared with friends.** When you earn tree experience, every other player in the same dimension
-  within `share_radius` blocks (32) also earns `share_fraction` of it (50%) on the same tree. You
-  keep all of yours; nothing is split away. Server settings, no Team dependency needed (everyone on
+- **Friends earn alike.** When you earn tree experience, every other player in the same dimension
+  within `share_radius` blocks (32) earns the same on the same tree. You keep all of yours; nothing
+  is split away (owner, 2026-11-26: each player earns the same, not a share; 0.2.3 dropped
+  `share_fraction`, which gave friends half). Server settings, no Team dependency needed (everyone on
   the server plays together, as in Team).
 
 ## 3. Levels and points
@@ -143,7 +144,7 @@ server". A client without Skills still plays; its player earns nothing.
 
 ## 10. Settings
 
-- Server: `share_radius` (0–128, 32), `share_fraction` (0–1, 0.5).
+- Server: `share_radius` (0–128, 32; 0 keeps experience to the earner).
 - Client: `toasts` (on).
 
 ## 11. Not in this version
@@ -158,3 +159,17 @@ server". A client without Skills still plays; its player earns nothing.
 `skills::has_tag(tag)` answers on a client whether this player has unlocked a node giving `tag`,
 from the trees and progress the server sent. A client-only mod (Map) gates a comfort with it, since
 the tag itself lives on the server player only.
+
+## 0.2.3 (2026-11-29)
+
+- **Friends earn alike** (owner, 2026-11-26): a friend within `share_radius` earns the same
+  experience you earn, not half; `share_fraction` is gone. In the game: P1 broke 9 stone with P2
+  beside him and 9 with P2 100 blocks away: P1 +18 Mining, P2 +9.
+- **Header**: the tree's name, then its points, at the reading start; the HUD's experience bar at
+  the end with the level number on its middle, as the game shows the player's level.
+- **Tall trees**: the mouse wheel moves a tree taller than the window a row per notch, stopping at
+  its first and last rows (dragging still works).
+- **Tabs**: the open tab shows no tooltip (its name is the title); other tabs show theirs.
+- `tools/overlap_gate.py` now fails on two nodes of one tree with the same icon, and on a node
+  outside the first column with no line to another.
+

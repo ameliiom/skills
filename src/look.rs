@@ -112,6 +112,19 @@ pub fn centre_pan(inside: Rect, cells: [[i32; 2]; 2]) -> [f32; 2] {
     [fit(0, inside[2]), fit(1, inside[3])]
 }
 
+/// The vertical pan after `notches` of the wheel (positive up): a row per notch, kept so the
+/// first row never leaves the top and the last never leaves the bottom; a tree that fits stays.
+pub fn scrolled(inside: Rect, cells: [[i32; 2]; 2], pan_y: f32, notches: f32) -> f32 {
+    let [lo, hi] = cells;
+    let span = (hi[1] - lo[1]) as f32 * CELL[1] + FRAME;
+    if span + 16.0 <= inside[3] {
+        return pan_y;
+    }
+    let top = -(lo[1] as f32) * CELL[1] + 8.0;
+    let bottom = inside[3] - 8.0 - FRAME - hi[1] as f32 * CELL[1];
+    (pan_y + notches * CELL[1]).clamp(bottom, top)
+}
+
 /// The two-segment connection between a needed node and the node needing it, as the
 /// advancement lines run: across from the parent's middle, then to the child's middle.
 pub fn link(parent: Rect, child: Rect) -> [[f32; 2]; 3] {
@@ -177,17 +190,19 @@ pub struct HeaderEnd {
 /// The experience bar's length in the header: the HUD's own 182, never scaled.
 pub const BAR: f32 = 182.0;
 
-/// Laid out from the end of the row: points, the bar, the level number (Arabic mirrors it).
-pub fn header_end(h: Header, level_w: f32, points_w: f32, rtl: bool) -> HeaderEnd {
-    // In reading order from the row's end inwards, at LTR coordinates measured from the end.
-    let points_x = points_w;
-    let bar_x = points_x + 8.0 + BAR;
-    let level_x = bar_x + 4.0 + level_w;
-    let at = |from_end: f32, width: f32| if rtl { h.title_start + from_end - width } else { h.title_end - from_end };
+/// The rest of the title row: the points right after the tree's name, and the experience bar
+/// at the row's end with its level number centred on it, as the HUD shows the player's level.
+/// Arabic mirrors all of it.
+pub fn header_end(h: Header, level_w: f32, points_w: f32, title_w: f32, rtl: bool) -> HeaderEnd {
+    // Distances from the row's reading start, at LTR coordinates.
+    let points_from = title_w + 12.0;
+    let bar_from = h.title_end - h.title_start - BAR;
+    let level_from = bar_from + (BAR - level_w) / 2.0;
+    let at = |from_start: f32, width: f32| if rtl { h.title_end - from_start - width } else { h.title_start + from_start };
     HeaderEnd {
-        level: [at(level_x, level_w), h.y],
-        bar: [at(bar_x, BAR), h.y + 1.5, BAR, 5.0],
-        points: [at(points_x, points_w), h.y],
+        level: [at(level_from, level_w), h.y - 1.0],
+        bar: [at(bar_from, BAR), h.y + 1.5, BAR, 5.0],
+        points: [at(points_from, points_w), h.y],
     }
 }
 
@@ -234,6 +249,25 @@ mod tests {
     }
 
     #[test]
+    fn the_wheel_reaches_every_row_of_a_tall_tree_and_stops() {
+        let i = inside(window(SCREEN));
+        let tall = [[0, 0], [3, 9]];
+        let start = centre_pan(i, tall)[1];
+        let mut y = start;
+        for _ in 0..20 {
+            y = scrolled(i, tall, y, -1.0);
+        }
+        let last = node(i, [0, 9], [0.0, y], false);
+        assert!(last[1] + last[3] <= i[1] + i[3], "the last row shows");
+        assert!(scrolled(i, tall, y, -1.0) == y, "and it stops there");
+        for _ in 0..20 {
+            y = scrolled(i, tall, y, 1.0);
+        }
+        assert_eq!(y, start, "back to the top");
+        assert_eq!(scrolled(i, [[0, 0], [1, 1]], 5.0, -1.0), 5.0, "a tree that fits stays");
+    }
+
+    #[test]
     fn modifiers_read_as_vanilla_says_them() {
         use crate::tree::Operation;
         assert_eq!(modifier_text(0.5, Operation::AddValue), ("attribute.modifier.plus.0".into(), "0.5".into(), true));
@@ -247,17 +281,20 @@ mod tests {
         let w = window(SCREEN);
         for rtl in [false, true] {
             let h = header(w, rtl);
-            let e = header_end(h, 12.0, 40.0, rtl);
+            let title_w = 50.0;
+            let e = header_end(h, 12.0, 40.0, title_w, rtl);
             let lo = e.level[0].min(e.points[0]).min(e.bar[0]);
             let hi = (e.level[0] + 12.0).max(e.points[0] + 40.0).max(e.bar[0] + BAR);
             assert!(lo >= h.title_start && hi <= h.title_end);
-            // No overlap between the three.
-            let spans = [(e.level[0], 12.0), (e.bar[0], BAR), (e.points[0], 40.0)];
-            for (i, a) in spans.iter().enumerate() {
-                for b in &spans[i + 1..] {
-                    assert!(a.0 + a.1 <= b.0 || b.0 + b.1 <= a.0, "{a:?} {b:?}");
-                }
+            // The level number sits on the bar's middle.
+            assert!(((e.level[0] + 6.0) - (e.bar[0] + BAR / 2.0)).abs() < 0.01);
+            // The points follow the title, never under the bar or the title.
+            let title = if rtl { (h.title_end - title_w, title_w) } else { (h.title_start, title_w) };
+            for (a, b) in [((e.points[0], 40.0), (e.bar[0], BAR)), ((e.points[0], 40.0), title)] {
+                assert!(a.0 + a.1 <= b.0 || b.0 + b.1 <= a.0, "{a:?} {b:?}");
             }
+            let gap = if rtl { title.0 - (e.points[0] + 40.0) } else { e.points[0] - (title.0 + title_w) };
+            assert!((gap - 12.0).abs() < 0.01, "points right after the title");
         }
     }
 

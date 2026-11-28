@@ -257,10 +257,7 @@ fn earn(host: &mut dyn ServerHost, uuid: u128, gains: Vec<(String, f64)>) {
     if gains.is_empty() {
         return;
     }
-    let rules = share::Rules {
-        radius: crate::setting::SHARE_RADIUS.read(&*host, crate::MOD_ID),
-        fraction: crate::setting::SHARE_FRACTION.read(&*host, crate::MOD_ID),
-    };
+    let radius = crate::setting::SHARE_RADIUS.read(&*host, crate::MOD_ID);
     let everyone = host.players().server_players();
     let read: &dyn Host = &*host;
     let players: Vec<(u128, String, [f64; 3])> = everyone
@@ -276,7 +273,7 @@ fn earn(host: &mut dyn ServerHost, uuid: u128, gains: Vec<(String, f64)>) {
     with(|s| {
         for (tree_id, xp) in gains {
             let Some(tree) = s.trees.get(&tree_id).cloned() else { continue };
-            for (who, amount) in share::split(&near[me], xp, &near, rules) {
+            for (who, amount) in share::split(&near[me], xp, &near, radius) {
                 s.players.entry(who).or_default().earn(&tree, amount);
                 s.dirty.insert(who);
             }

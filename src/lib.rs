@@ -33,7 +33,7 @@ use mod_api::{
     GuiLayerDrawEvent, GuiLayerPlacement, Hooks, Host, IPayloadContext, KeyRegistration,
     PayloadId, PlayerDestroyedBlockEvent, PlayerLoadFromFileEvent, PlayerLoggedInEvent,
     PlayerRespawnedEvent, PlayerSaveToFileEvent, PlayerStatAwardEvent, RegisterGuiLayersEvent,
-    Registrar, RegistrationContext, ScreenMouseButtonPressedPreEvent, ScreenMouseDraggedPreEvent,
+    Registrar, RegistrationContext, ScreenMouseButtonPressedPreEvent, ScreenMouseDraggedPreEvent, ScreenMouseScrolledPreEvent,
     ScreenRenderPostEvent, ServerHost, ServerTickEvent, ServerTickPhase,
     ClientPlayerLoggingOutEvent,
 };
@@ -50,7 +50,6 @@ const LAYER: &str = "skills:toast";
 pub(crate) mod setting {
     use crate::kit::setting::{Number, Toggle};
     pub const SHARE_RADIUS: Number = Number { key: "share_radius", min: 0.0, max: 128.0, step: 1.0, default: 32.0 };
-    pub const SHARE_FRACTION: Number = Number { key: "share_fraction", min: 0.0, max: 1.0, step: 0.05, default: 0.5 };
     pub const TOASTS: Toggle = Toggle::on("toasts");
 }
 
@@ -112,7 +111,7 @@ impl Hooks for Mod {
         let mut key = KeyRegistration::new(SCREEN_KEY, "key.keyboard.k");
         key.label = "key.skills.open".into();
         r.register_key_mapping(key);
-        for spec in [setting::SHARE_RADIUS.spec(MOD_ID), setting::SHARE_FRACTION.spec(MOD_ID), setting::TOASTS.spec(MOD_ID)] {
+        for spec in [setting::SHARE_RADIUS.spec(MOD_ID), setting::TOASTS.spec(MOD_ID)] {
             let _ = r.register_setting(spec);
         }
         let mut handlers = r.payload_handlers();
@@ -154,6 +153,11 @@ impl Hooks for Mod {
 
     fn screen_mouse_dragged_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseDraggedPreEvent<'_>) -> Flow {
         if client::drag(host, event.button, event.delta) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    /// The wheel moves a tree taller than the window up and down, a row at a time.
+    fn screen_mouse_scrolled_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseScrolledPreEvent<'_>) -> Flow {
+        if client::scroll(host, event.scroll[1] as f32) { Flow::Cancel } else { Flow::Continue }
     }
 
     /// The default trees, as an always-on data pack bundled in the mod, below every other pack so a

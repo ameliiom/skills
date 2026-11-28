@@ -1,13 +1,13 @@
 # Skills
 
-Skill trees for [Horizon](https://playhorizon.dev) (Minecraft: Java Edition 26.3 in Rust), in Minecraft's own look. Play as you always do: fighting, mining, farming, exploring and building each earn experience in their own tree. Friends near you earn half of what you earn, and you keep all of yours. Spend the points on permanent perks. English and Arabic; Arabic mirrors the screen.
+Skill trees for [Horizon](https://playhorizon.dev) (Minecraft: Java Edition 26.3 in Rust), in Minecraft's own look. Play as you always do: fighting, mining, farming, exploring and building each earn experience in their own tree. Friends near you earn the same experience you earn, and you keep all of yours. Spend the points on permanent perks. English and Arabic; Arabic mirrors the screen.
 
 ## How it plays
 - **Press `K`** to open the skills screen. It is built like the advancements screen: one tab per tree, framed skills joined by lines, and the tree's level, experience bar and points at the top.
 - **Gold frame**: unlocked. **Light frame**: next in line (one click unlocks it when you have the points). **Dark**: needs the skill before it.
 - **Hover a skill** to see what it gives, as the game says it on items (`+2 Max Health`, `+10% Block Break Speed`), and what it costs.
 - **Every level is one point** for that tree. When a tree levels up, a toast appears in the game's toast corner. There is no chat line and no command.
-- **Shared with friends**: whatever experience you earn, every other player within 32 blocks in the same dimension earns half of it too. The range and the share are in the mod's settings.
+- **Friends earn alike**: whatever experience you earn, every other player within 32 blocks in the same dimension earns the same. The range is in the mod's settings (0 keeps it to you).
 - Perks are attribute modifiers, rebuilt from your progress whenever you join, respawn or unlock. Progress is saved per player in the world (`players/data/<uuid>.skills.json`).
 
 ## The five trees

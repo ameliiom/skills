@@ -303,7 +303,7 @@ pub fn draw_screen(host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f3
         icon(host, draw, &tree.icon, [r[0] + 6.0, r[1] + 9.0]);
     }
 
-    // Header: the tree's name at the reading start; level, bar and points at the end.
+    // Header: the tree's name and points at the reading start; the bar with its level at the end.
     let level = view.level();
     let title = tree_name(host, tree);
     let head = look::header(window, rtl);
@@ -311,7 +311,7 @@ pub fn draw_screen(host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f3
     draw.text(&title, [if rtl { head.title_end - tw } else { head.title_start }, head.y], TITLE, false);
     let points = tr(host, "skills.points", "Points: %s").replace("%s", &view.points().to_string());
     let lv = level.level.to_string();
-    let parts = look::header_end(head, draw.text_width(&lv), draw.text_width(&points), rtl);
+    let parts = look::header_end(head, draw.text_width(&lv), draw.text_width(&points), tw, rtl);
     // The HUD's experience bar at its own size, filling from the reading start.
     blit(draw, sprite::XP_BACK, parts.bar, 0xFFFF_FFFF, None);
     let fill = if level.next > 0.0 { (level.into / level.next).clamp(0.0, 1.0) as f32 } else { 1.0 };
@@ -327,8 +327,11 @@ pub fn draw_screen(host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f3
     draw.text(&lv, parts.level, XP_GREEN, false);
     draw.text(&points, parts.points, TITLE, false);
 
-    // Hover: a tab's name, or a node's tooltip.
+    // Hover: another tab's name (the open one's is already the title), or a node's tooltip.
     if let Some((t, _)) = tabs.iter().find(|(_, r)| look::contains(*r, mouse)) {
+        if *t == look::Tab::Tree(tab) {
+            return;
+        }
         let name = match t {
             look::Tab::Tree(i) => tree_name(host, &seen.trees.0[*i]),
             look::Tab::More(_) => tr(host, "skills.more", "More skills"),
@@ -402,6 +405,24 @@ fn click(host: &dyn ClientHost, mouse: [f32; 2]) {
 
 fn host_size(_: &dyn ClientHost) -> [f32; 2] {
     ui(|u| u.size)
+}
+
+/// The wheel pans the tree a row per notch (up shows the rows above), within its rows.
+pub fn scroll(host: &dyn ClientHost, notches: f32) -> bool {
+    if !mine(host) {
+        return false;
+    }
+    let inside = look::inside(look::window(host_size(host)));
+    let seen_guard = lock(&SEEN);
+    let Some(tree) = seen_guard.as_ref().and_then(|s| current(s, ui(|u| u.tab))) else { return true };
+    let cells = look::bounds(tree.nodes.iter().map(|n| n.at));
+    ui(|u| {
+        let now = pan_of(u, tree, inside);
+        let y = look::scrolled(inside, cells, now[1], notches);
+        u.pans.retain(|(id, _)| *id != tree.id);
+        u.pans.push((tree.id.clone(), [now[0], y]));
+    });
+    true
 }
 
 /// A drag pans the tree (Arabic pans mirrored, as the tree is drawn).
