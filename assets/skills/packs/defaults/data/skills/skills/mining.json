@@ -212,6 +212,31 @@
           "operation": "add_value"
         }
       ]
+    },
+    {
+      "id": "deep_digger",
+      "title": "skills.node.mining.deep_digger",
+      "icon": "minecraft:deepslate",
+      "at": [
+        2,
+        1
+      ],
+      "cost": 2,
+      "needs": [
+        "efficient"
+      ],
+      "deed": {
+        "stat": "minecraft:mined",
+        "of": "minecraft:deepslate",
+        "count": 500
+      },
+      "perks": [
+        {
+          "attribute": "minecraft:block_break_speed",
+          "amount": 0.1,
+          "operation": "add_multiplied_base"
+        }
+      ]
     }
   ]
 }

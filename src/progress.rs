@@ -13,6 +13,9 @@ pub struct Track {
     /// them open), but their perks are not given until switched on again.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub off: BTreeSet<String>,
+    /// For nodes with a deed: how far the player is (their statistic, kept at most the count).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub deeds: BTreeMap<String, u32>,
 }
 
 impl Track {
@@ -66,6 +69,8 @@ pub enum Refusal {
     NoSuchNode,
     Unlocked,
     Needs,
+    /// Its deed isn't done yet.
+    Deed,
     Points,
 }
 
@@ -120,10 +125,20 @@ impl<'a> View<'a> {
         if !n.needs.iter().all(|d| self.unlocked(d)) {
             return Err(Refusal::Needs);
         }
+        if self.deed(node).is_some_and(|(done, of)| done < of) {
+            return Err(Refusal::Deed);
+        }
         if self.points() < n.cost {
             return Err(Refusal::Points);
         }
         Ok(())
+    }
+
+    /// A feat node's progress: (done, count), None for a node without a deed.
+    pub fn deed(&self, node: &str) -> Option<(u32, u32)> {
+        let deed = self.tree.node(node)?.deed.as_ref()?;
+        let done = self.track.and_then(|t| t.deeds.get(node)).copied().unwrap_or(0);
+        Some((done.min(deed.count), deed.count))
     }
 
     pub fn state(&self, node: &str) -> NodeState {
@@ -138,6 +153,15 @@ impl<'a> View<'a> {
 }
 
 impl Progress {
+    /// The player's statistic for a feat node is now `value`: kept (at most the count). True when
+    /// it changed.
+    pub fn deed(&mut self, tree: &Tree, node: &str, value: u32) -> bool {
+        let Some(deed) = tree.node(node).and_then(|n| n.deed.as_ref()) else { return false };
+        let track = self.trees.entry(tree.id.clone()).or_default();
+        let value = value.min(deed.count);
+        track.deeds.insert(node.to_owned(), value) != Some(value)
+    }
+
     /// Unlocks `node` on `tree` when [`View::check`] allows it.
     pub fn unlock(&mut self, tree: &Tree, node: &str) -> Result<(), Refusal> {
         View::new(tree, self).check(node)?;
@@ -181,6 +205,7 @@ mod tests {
             cost,
             needs: needs.iter().map(|s| s.to_string()).collect(),
             perks: vec![],
+            deed: None,
         };
         Tree {
             id: "skills:mining".into(),
@@ -240,5 +265,33 @@ mod tests {
             let v = View::new(&t, &p);
             assert!(v.spent() <= v.level().level);
         }
+    }
+
+    #[test]
+    fn a_feat_node_waits_for_its_deed() {
+        use crate::tree::Deed;
+        let mut tree = tree();
+        tree.curve = Curve { base: 1.0, step: 0.0 };
+        tree.nodes = vec![];
+        tree.nodes.push(Node {
+            id: "deep".into(),
+            title: None,
+            icon: "minecraft:deepslate".into(),
+            at: [0, 0],
+            cost: 1,
+            needs: vec![],
+            perks: vec![],
+            deed: Some(Deed { stat: "minecraft:mined".into(), of: "minecraft:deepslate".into(), count: 100 }),
+        });
+        let mut p = Progress::default();
+        p.earn(&tree, 50.0);
+        assert_eq!(View::new(&tree, &p).deed("deep"), Some((0, 100)));
+        assert_eq!(p.unlock(&tree, "deep"), Err(Refusal::Deed));
+        assert!(p.deed(&tree, "deep", 37));
+        assert!(!p.deed(&tree, "deep", 37), "no change, nothing to send");
+        assert_eq!(View::new(&tree, &p).deed("deep"), Some((37, 100)));
+        assert!(p.deed(&tree, "deep", 250));
+        assert_eq!(View::new(&tree, &p).deed("deep"), Some((100, 100)), "kept at the count");
+        assert_eq!(p.unlock(&tree, "deep"), Ok(()));
     }
 }

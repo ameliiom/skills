@@ -64,5 +64,8 @@
   "skills.pack.defaults": "المهارات: الأشجار الأساسية",
   "skills.toast.points": "+%s نقاط",
   "skills.state.off": "موقّفة: اضغط عشان تشغّلها",
-  "skills.config.all_comforts": "كل الراحات بدون ما تكسبها"
+  "skills.config.all_comforts": "كل الراحات بدون ما تكسبها",
+  "skills.node.mining.deep_digger": "حفّار الأعماق",
+  "skills.deed": "الإنجاز: %1$s / %2$s",
+  "skills.toast.feat": "خلّصت الإنجاز: تقدر تتعلمها"
 }

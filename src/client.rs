@@ -27,6 +27,8 @@ struct Toast {
     level: u32,
     /// Levels gained at once, each a point.
     gained: u32,
+    /// A feat done: the node it opens (the toast then names it instead of a level).
+    feat: Option<String>,
     at: u32,
 }
 
@@ -71,7 +73,17 @@ pub fn progressed(trees: &Trees, before: &Progress, after: &Progress) {
             let (a, b) = (View::new(tree, before).level().level, View::new(tree, after).level().level);
             if b > a {
                 let at = u.ticks;
-                u.toasts.push(Toast { tree: tree.id.clone(), level: b, gained: b - a, at });
+                u.toasts.push(Toast { tree: tree.id.clone(), level: b, gained: b - a, feat: None, at });
+            }
+            for node in &tree.nodes {
+                let (was, now) = (View::new(tree, before).deed(&node.id), View::new(tree, after).deed(&node.id));
+                if let (Some((a, _)), Some((b, of))) = (was, now)
+                    && a < of
+                    && b >= of
+                {
+                    let at = u.ticks;
+                    u.toasts.push(Toast { tree: tree.id.clone(), level: 0, gained: 0, feat: Some(node.id.clone()), at });
+                }
             }
         }
     });
@@ -346,6 +358,10 @@ pub fn draw_screen(host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f3
     let state = view.state(&n.id);
     let mut lines = vec![coloured(node_name(host, n), if state == NodeState::Unlocked { "gold" } else { "white" })];
     lines.extend(perk_lines(host, n));
+    if let Some((done, of)) = view.deed(&n.id) {
+        let line = tr(host, "skills.deed", "Feat: %1$s / %2$s").replace("%1$s", &done.to_string()).replace("%2$s", &of.to_string());
+        lines.push(coloured(line, if done >= of { "green" } else { "yellow" }));
+    }
     let cost = tr(host, "skills.cost", "Cost: %s").replace("%s", &n.cost.to_string());
     lines.push(coloured(cost, "gray"));
     let (key, colour) = match state {
@@ -461,22 +477,26 @@ pub fn draw_toasts(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     let rtl = rtl::right_to_left(host);
     let seen_guard = lock(&SEEN);
     let Some(seen) = seen_guard.as_ref() else { return };
-    let (now, toasts): (u32, Vec<(String, u32, u32, u32)>) =
-        ui(|u| (u.ticks, u.toasts.iter().map(|t| (t.tree.clone(), t.level, t.gained, t.at)).collect()));
-    for (i, (tree_id, level, gained, at)) in toasts.iter().enumerate() {
+    let (now, toasts): (u32, Vec<(String, u32, u32, Option<String>, u32)>) =
+        ui(|u| (u.ticks, u.toasts.iter().map(|t| (t.tree.clone(), t.level, t.gained, t.feat.clone(), t.at)).collect()));
+    for (i, (tree_id, level, gained, feat, at)) in toasts.iter().enumerate() {
         let Some(tree) = seen.trees.get(tree_id) else { continue };
         let age = now.wrapping_sub(*at) as f32;
         let shown = look::toast_slide(age, TOAST_TICKS as f32, TOAST_SLIDE);
         let x = w - TOAST[0] * shown;
         let y = i as f32 * TOAST[1];
         blit(draw, sprite::TOAST, [x, y, TOAST[0], TOAST[1]], 0xFFFF_FFFF, None);
-        let title = tr(host, "skills.toast.title", "%1$s %2$s")
-            .replace("%1$s", &tree_name(host, tree))
-            .replace("%2$s", &level.to_string());
-        let key = if *gained == 1 { "skills.toast.point" } else { "skills.toast.points" };
-        let points = tr(host, key, "+%s").replace("%s", &gained.to_string());
+        let node = feat.as_ref().and_then(|id| tree.node(id));
+        let (title, points, icon_id) = match node {
+            Some(n) => (node_name(host, n), tr(host, "skills.toast.feat", "Feat done: it can be learned"), n.icon.clone()),
+            None => {
+                let title = tr(host, "skills.toast.title", "%1$s %2$s").replace("%1$s", &tree_name(host, tree)).replace("%2$s", &level.to_string());
+                let key = if *gained == 1 { "skills.toast.point" } else { "skills.toast.points" };
+                (title, tr(host, key, "+%s").replace("%s", &gained.to_string()), tree.icon.clone())
+            }
+        };
         let (icon_x, text_end) = if rtl { (x + TOAST[0] - 24.0, x + TOAST[0] - 30.0) } else { (x + 8.0, 0.0) };
-        icon(host, draw, &tree.icon, [icon_x, y + 8.0]);
+        icon(host, draw, &icon_id, [icon_x, y + 8.0]);
         for (text, ty, colour) in [(title, 7.0, 0xFFFF_FF00), (points, 18.0, 0xFFFF_FFFF)] {
             let tx = if rtl { text_end - draw.text_width(&text) } else { x + 30.0 };
             draw.text(&text, [tx, y + ty], colour, false);

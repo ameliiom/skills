@@ -173,3 +173,5 @@ the tag itself lives on the server player only.
 - `tools/overlap_gate.py` now fails on two nodes of one tree with the same icon, and on a node
   outside the first column with no line to another.
 
+
+- **Feats** (0.2.4): a node may carry a `deed` (`{"stat": "minecraft:mined", "of": "minecraft:deepslate", "count": 500}`); it stays locked until the player's own statistic reaches the count (read from the game, so earlier deeds count). Its tooltip shows "Feat: 37 / 500"; reaching it pops a toast naming the node. First one: Mining's **Deep Digger** (500 deepslate). Unit-tested; the tooltip and toast not yet seen in the game.

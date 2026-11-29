@@ -64,5 +64,8 @@
   "skills.pack.defaults": "Skills: default trees",
   "skills.toast.points": "+%s points",
   "skills.state.off": "Switched off: click to switch it on",
-  "skills.config.all_comforts": "All comforts without levelling"
+  "skills.config.all_comforts": "All comforts without levelling",
+  "skills.node.mining.deep_digger": "Deep Digger",
+  "skills.deed": "Feat: %1$s / %2$s",
+  "skills.toast.feat": "Feat done: it can be learned"
 }

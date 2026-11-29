@@ -113,6 +113,18 @@ pub struct Node {
     #[serde(default)]
     pub needs: Vec<String>,
     pub perks: Vec<Perk>,
+    /// A feat: the node stays locked until the player's statistic reaches `count`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deed: Option<Deed>,
+}
+
+/// A deed a node waits for: a statistic (`minecraft:killed`) of one entry (`minecraft:skeleton`)
+/// reaching `count`, as the game's own statistics count it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Deed {
+    pub stat: String,
+    pub of: String,
+    pub count: u32,
 }
 
 fn one() -> u32 {

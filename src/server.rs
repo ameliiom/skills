@@ -227,11 +227,56 @@ pub fn stat(host: &mut dyn ServerHost, uuid: u128, stat_type: &str, stat: &str, 
     if value <= 0 {
         return;
     }
+    deeds(host, uuid, stat_type, stat, value);
     let gains = with(|s| {
         let tags = RegistryTags { host: &*host, registry: stat_registry(stat_type) };
         sources::gains(&s.trees, &Action::Stat { stat: stat_type, of: stat, amount: f64::from(value) }, &tags)
     });
     earn(host, uuid, gains);
+}
+
+/// The game's statistic type for a source's `stat` (`minecraft:killed`).
+fn stat_type(id: &str) -> Option<mod_api::StatType> {
+    use mod_api::StatType::*;
+    Some(match id.strip_prefix("minecraft:")? {
+        "mined" => Mined,
+        "crafted" => Crafted,
+        "used" => Used,
+        "broken" => Broken,
+        "picked_up" => PickedUp,
+        "dropped" => Dropped,
+        "killed" => Killed,
+        "killed_by" => KilledBy,
+        "custom" => Custom,
+        _ => return None,
+    })
+}
+
+/// A statistic moved: every feat node waiting on it takes the player's total, read from the game
+/// (so deeds done before the node existed count too), plus this award, which the hook hears
+/// before the game counts it.
+fn deeds(host: &mut dyn ServerHost, uuid: u128, stat: &str, of: &str, value: i32) {
+    let waiting: Vec<(String, String)> = with(|s| {
+        s.trees
+            .0
+            .iter()
+            .flat_map(|t| t.nodes.iter().filter(|n| n.deed.as_ref().is_some_and(|d| d.stat == stat && d.of == of)).map(|n| (t.id.clone(), n.id.clone())))
+            .collect()
+    });
+    if waiting.is_empty() {
+        return;
+    }
+    let Some(kind) = stat_type(stat) else { return };
+    let Some(p) = host.players().server_players().into_iter().find(|p| p.uuid() == uuid) else { return };
+    let Some(total) = p.stat(&*host, kind, of).map(|t| t.saturating_add(value)) else { return };
+    with(|s| {
+        for (tree_id, node) in waiting {
+            let Some(tree) = s.trees.get(&tree_id).cloned() else { continue };
+            if s.players.entry(uuid).or_default().deed(&tree, &node, total.max(0) as u32) {
+                s.dirty.insert(uuid);
+            }
+        }
+    });
 }
 
 /// A block a player broke (`acting player`) or placed (`placer`).
