@@ -289,7 +289,12 @@ pub fn unlock(request: Unlock, cx: &mut dyn IPayloadContext) -> Result<(), Strin
     let done = with(|s| {
         let tree = s.trees.get(&request.tree)?.clone();
         let progress = s.players.entry(player.uuid()).or_default();
-        progress.unlock(&tree, &request.node).ok()?;
+        // A click on a bought node switches it off or on; on any other, it buys it.
+        if progress.trees.get(&tree.id).is_some_and(|t| t.unlocked.contains(&request.node)) {
+            progress.toggle(&tree, &request.node).ok()?;
+        } else {
+            progress.unlock(&tree, &request.node).ok()?;
+        }
         s.dirty.insert(player.uuid());
         Some(())
     });
@@ -304,9 +309,10 @@ pub fn unlock(request: Unlock, cx: &mut dyn IPayloadContext) -> Result<(), Strin
 
 /// Makes the player's `skills:` modifiers and perk tags exactly what their progress earns.
 fn reconcile(host: &mut dyn ServerHost, player: PlayerRef) {
+    let all = crate::setting::ALL_COMFORTS.read(&*host, crate::MOD_ID);
     let (wanted, (tags, known)) = with(|s| {
         let progress = s.players.get(&player.uuid()).cloned().unwrap_or_default();
-        (perks::wanted(&s.trees, &progress), perks::tags(&s.trees, &progress))
+        (perks::wanted(&s.trees, &progress), perks::tags(&s.trees, &progress, all))
     });
     let has: BTreeSet<String> = player.entity().tags(&*host).unwrap_or_default().into_iter().collect();
     for tag in known.iter().filter(|t| !tags.contains(*t) && has.contains(*t)) {

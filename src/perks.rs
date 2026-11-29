@@ -21,7 +21,7 @@ pub fn wanted(trees: &Trees, progress: &Progress) -> Vec<Wanted> {
     let mut out = Vec::new();
     for tree in &trees.0 {
         let Some(track) = progress.trees.get(&tree.id) else { continue };
-        for node in tree.nodes.iter().filter(|n| track.unlocked.contains(&n.id)) {
+        for node in tree.nodes.iter().filter(|n| track.active(&n.id)) {
             for (n, perk) in node.perks.iter().enumerate() {
                 let Perk::Attribute { attribute, amount, operation } = perk else { continue };
                 out.push(Wanted {
@@ -36,18 +36,20 @@ pub fn wanted(trees: &Trees, progress: &Progress) -> Vec<Wanted> {
     out
 }
 
-/// The player tags `progress` earns, and every tag any loaded node can give (the ones Skills
-/// may add or remove; a tag nothing gives is never touched).
-pub fn tags(trees: &Trees, progress: &Progress) -> (BTreeSet<String>, BTreeSet<String>) {
+/// The player tags `progress` earns (bought and switched on; every one with `all`, the server's
+/// setting **All comforts**), and every tag any loaded node can give (the ones Skills may add or
+/// remove; a tag nothing gives is never touched). Comforts are tags: other mods read them, so
+/// this one setting opens every mod's comforts.
+pub fn tags(trees: &Trees, progress: &Progress, all: bool) -> (BTreeSet<String>, BTreeSet<String>) {
     let mut wanted = BTreeSet::new();
     let mut known = BTreeSet::new();
     for tree in &trees.0 {
-        let unlocked = progress.trees.get(&tree.id).map(|t| &t.unlocked);
+        let track = progress.trees.get(&tree.id);
         for node in &tree.nodes {
             for perk in &node.perks {
                 let Perk::Tag { tag } = perk else { continue };
                 known.insert(tag.clone());
-                if unlocked.is_some_and(|u| u.contains(&node.id)) {
+                if all || track.is_some_and(|t| t.active(&node.id)) {
                     wanted.insert(tag.clone());
                 }
             }
@@ -92,10 +94,19 @@ mod tests {
         assert!(problems.is_empty(), "{problems:?}");
         let mut p = Progress::default();
         p.trees.entry("storage:organization".into()).or_default().unlocked.insert("a".into());
-        let (given, known) = tags(&trees, &p);
+        let (given, known) = tags(&trees, &p, false);
         assert_eq!(given.into_iter().collect::<Vec<_>>(), vec!["storage.find".to_string()]);
         assert_eq!(known.len(), 2);
         // A tag perk gives no attribute modifier.
         assert!(wanted(&trees, &p).is_empty());
+        // All comforts gives every tag; a bought node switched off gives nothing, and comes back.
+        assert_eq!(tags(&trees, &p, true).0.len(), 2);
+        let tree = trees.get("storage:organization").unwrap();
+        assert_eq!(p.toggle(tree, "a"), Ok(false));
+        assert!(tags(&trees, &p, false).0.is_empty());
+        assert_eq!(crate::progress::View::new(tree, &p).state("a"), crate::progress::NodeState::Off);
+        assert_eq!(p.toggle(tree, "a"), Ok(true));
+        assert_eq!(tags(&trees, &p, false).0.len(), 1);
+        assert!(p.toggle(tree, "b").is_err(), "a node not bought has no switch");
     }
 }

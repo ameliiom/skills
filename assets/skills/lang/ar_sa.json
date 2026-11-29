@@ -56,11 +56,13 @@
   "skills.node.building.safe": "سقالة آمنة",
   "skills.tree.building": "البناء",
   "skills.empty": "لا توجد أشجار مهارات",
-  "skills.state.unlocked": "مفتوحة",
+  "skills.state.unlocked": "مفتوحة: اضغط عشان توقفها",
   "skills.state.open": "اضغط للفتح",
   "skills.state.points": "النقاط لا تكفي",
   "skills.state.locked": "افتح المهارة التي قبلها أولاً",
   "skills.toast.title": "%1$s مستوى %2$s",
   "skills.pack.defaults": "المهارات: الأشجار الأساسية",
-  "skills.toast.points": "+%s نقاط"
+  "skills.toast.points": "+%s نقاط",
+  "skills.state.off": "موقّفة: اضغط عشان تشغّلها",
+  "skills.config.all_comforts": "كل الراحات بدون ما تكسبها"
 }

@@ -56,11 +56,13 @@
   "skills.node.building.safe": "Safe Scaffold",
   "skills.tree.building": "Building",
   "skills.empty": "No skill trees are loaded",
-  "skills.state.unlocked": "Unlocked",
+  "skills.state.unlocked": "Unlocked: click to switch it off",
   "skills.state.open": "Click to unlock",
   "skills.state.points": "Not enough points",
   "skills.state.locked": "Needs the skill before it",
   "skills.toast.title": "%1$s level %2$s",
   "skills.pack.defaults": "Skills: default trees",
-  "skills.toast.points": "+%s points"
+  "skills.toast.points": "+%s points",
+  "skills.state.off": "Switched off: click to switch it on",
+  "skills.config.all_comforts": "All comforts without levelling"
 }

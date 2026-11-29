@@ -51,6 +51,8 @@ pub(crate) mod setting {
     use crate::kit::setting::{Number, Toggle};
     pub const SHARE_RADIUS: Number = Number { key: "share_radius", min: 0.0, max: 128.0, step: 1.0, default: 32.0 };
     pub const TOASTS: Toggle = Toggle::on("toasts");
+    /// Every comfort of every mod (they are tags), with nothing to earn: for a world played without levelling.
+    pub const ALL_COMFORTS: Toggle = Toggle::off("all_comforts");
 }
 
 /// What the client knows: the server's trees and this player's progress, as last sent.
@@ -70,7 +72,7 @@ pub(crate) static SEEN: Mutex<Option<Seen>> = Mutex::new(None);
 /// last told. Other client-side mods read their comforts here (the tag itself lives on the
 /// server's player only). False before progress arrives or when the server has no Skills.
 pub fn has_tag(tag: &str) -> bool {
-    lock(&SEEN).as_ref().is_some_and(|s| s.served && perks::tags(&s.trees, &s.progress).0.contains(tag))
+    lock(&SEEN).as_ref().is_some_and(|s| s.served && perks::tags(&s.trees, &s.progress, false).0.contains(tag))
 }
 
 pub(crate) use kit::sync::lock;
@@ -111,7 +113,7 @@ impl Hooks for Mod {
         let mut key = KeyRegistration::new(SCREEN_KEY, "key.keyboard.k");
         key.label = "key.skills.open".into();
         r.register_key_mapping(key);
-        for spec in [setting::SHARE_RADIUS.spec(MOD_ID), setting::TOASTS.spec(MOD_ID)] {
+        for spec in [setting::SHARE_RADIUS.spec(MOD_ID), setting::TOASTS.spec(MOD_ID), setting::ALL_COMFORTS.spec(MOD_ID)] {
             let _ = r.register_setting(spec);
         }
         let mut handlers = r.payload_handlers();

@@ -9,6 +9,17 @@ pub struct Track {
     /// Every bit of experience earned on the tree, ever.
     pub xp: f64,
     pub unlocked: BTreeSet<String>,
+    /// Bought nodes the player switched off: still bought (their points spent, the nodes after
+    /// them open), but their perks are not given until switched on again.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub off: BTreeSet<String>,
+}
+
+impl Track {
+    /// Whether `node` is bought and switched on: its perks are given.
+    pub fn active(&self, node: &str) -> bool {
+        self.unlocked.contains(node) && !self.off.contains(node)
+    }
 }
 
 /// A player's progress on every tree, by tree id. Trees no pack defines any more stay here
@@ -62,6 +73,8 @@ pub enum Refusal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NodeState {
     Unlocked,
+    /// Bought, and switched off by the player: one click switches it on.
+    Off,
     /// Its needs are met and there are points enough: one click unlocks it.
     Open,
     /// Its needs are met, the points aren't yet.
@@ -116,6 +129,7 @@ impl<'a> View<'a> {
     pub fn state(&self, node: &str) -> NodeState {
         match self.check(node) {
             Ok(()) => NodeState::Open,
+            Err(Refusal::Unlocked) if self.track.is_some_and(|t| t.off.contains(node)) => NodeState::Off,
             Err(Refusal::Unlocked) => NodeState::Unlocked,
             Err(Refusal::Points) => NodeState::Affordable,
             Err(_) => NodeState::Locked,
@@ -129,6 +143,17 @@ impl Progress {
         View::new(tree, self).check(node)?;
         self.trees.entry(tree.id.clone()).or_default().unlocked.insert(node.into());
         Ok(())
+    }
+
+    /// Switches a bought `node` off, or back on. Refused for a node not bought.
+    pub fn toggle(&mut self, tree: &Tree, node: &str) -> Result<bool, Refusal> {
+        let track = self.trees.get_mut(&tree.id).filter(|t| t.unlocked.contains(node)).ok_or(Refusal::NoSuchNode)?;
+        if track.off.remove(node) {
+            Ok(true)
+        } else {
+            track.off.insert(node.to_owned());
+            Ok(false)
+        }
     }
 
     /// Adds experience to `tree`; returns the levels gained (for the toast).

@@ -288,10 +288,10 @@ pub fn draw_screen(host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f3
             let r = rect(n);
             let state = view.state(&n.id);
             let frame = if state == NodeState::Unlocked { sprite::FRAME_UNLOCKED } else { sprite::FRAME };
-            let tint = if state == NodeState::Locked { 0xFF60_6060 } else { 0xFFFF_FFFF };
+            let tint = if matches!(state, NodeState::Locked | NodeState::Off) { 0xFF60_6060 } else { 0xFFFF_FFFF };
             blit(draw, frame, r, tint, None);
             icon(host, draw, &n.icon, [r[0] + 5.0, r[1] + 5.0]);
-            if state == NodeState::Locked {
+            if matches!(state, NodeState::Locked | NodeState::Off) {
                 draw.fill([r[0] + 5.0, r[1] + 5.0, 16.0, 16.0], 0x8000_0000);
             }
         }
@@ -350,6 +350,7 @@ pub fn draw_screen(host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f3
     lines.push(coloured(cost, "gray"));
     let (key, colour) = match state {
         NodeState::Unlocked => ("skills.state.unlocked", "gold"),
+        NodeState::Off => ("skills.state.off", "gray"),
         NodeState::Open => ("skills.state.open", "green"),
         NodeState::Affordable => ("skills.state.points", "red"),
         NodeState::Locked => ("skills.state.locked", "red"),
@@ -396,11 +397,14 @@ fn click(host: &dyn ClientHost, mouse: [f32; 2]) {
     let Some(n) = tree.nodes.iter().find(|n| look::contains(look::node(inside, n.at, pan, rtl), mouse)) else {
         return;
     };
-    if View::new(tree, &seen.progress).state(&n.id) != NodeState::Open {
-        return;
-    }
+    let sound = match View::new(tree, &seen.progress).state(&n.id) {
+        NodeState::Open => "minecraft:ui.toast.challenge_complete",
+        // A bought node: the click switches it off or on.
+        NodeState::Unlocked | NodeState::Off => "minecraft:ui.button.click",
+        _ => return,
+    };
     ui(|u| u.unlock = Some(Unlock { tree: tree.id.clone(), node: n.id.clone() }));
-    let _ = host.play_local_sound(&SoundPlay::ui("minecraft:ui.toast.challenge_complete"), 0);
+    let _ = host.play_local_sound(&SoundPlay::ui(sound), 0);
 }
 
 fn host_size(_: &dyn ClientHost) -> [f32; 2] {
