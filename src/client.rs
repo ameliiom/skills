@@ -22,6 +22,7 @@ const TOAST: [f32; 2] = [160.0, 32.0];
 const TITLE: u32 = 0xFF40_4040;
 const XP_GREEN: u32 = 0xFF80_FF20;
 
+#[derive(Clone)]
 struct Toast {
     tree: String,
     level: u32,
@@ -477,9 +478,8 @@ pub fn draw_toasts(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     let rtl = rtl::right_to_left(host);
     let seen_guard = lock(&SEEN);
     let Some(seen) = seen_guard.as_ref() else { return };
-    let (now, toasts): (u32, Vec<(String, u32, u32, Option<String>, u32)>) =
-        ui(|u| (u.ticks, u.toasts.iter().map(|t| (t.tree.clone(), t.level, t.gained, t.feat.clone(), t.at)).collect()));
-    for (i, (tree_id, level, gained, feat, at)) in toasts.iter().enumerate() {
+    let (now, toasts): (u32, Vec<Toast>) = ui(|u| (u.ticks, u.toasts.clone()));
+    for (i, Toast { tree: tree_id, level, gained, feat, at }) in toasts.iter().enumerate() {
         let Some(tree) = seen.trees.get(tree_id) else { continue };
         let age = now.wrapping_sub(*at) as f32;
         let shown = look::toast_slide(age, TOAST_TICKS as f32, TOAST_SLIDE);
