@@ -99,8 +99,18 @@ pub fn add_listener(listeners: &mut dyn mod_api::ServerReloadListeners) {
     }
 }
 
+/// Ticks between settling every player again: All comforts flipped in Options, or a join whose
+/// tags could not be read or written yet (measured: the join's settle missed them).
+const SETTLE_EVERY: u64 = 20;
+static TICKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Each tick: publish trees a reload left (checked now), send changed progress.
 pub fn tick(host: &mut dyn ServerHost) {
+    if TICKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed).is_multiple_of(SETTLE_EVERY) {
+        for player in host.players().server_players() {
+            with(|s| s.unsettled.insert(player.uuid()));
+        }
+    }
     if let Some(trees) = with(|s| s.pending.take()) {
         let trees = check_attributes(&*host, trees);
         with(|s| s.trees = trees);
@@ -359,7 +369,9 @@ fn reconcile(host: &mut dyn ServerHost, player: PlayerRef) {
         let progress = s.players.get(&player.uuid()).cloned().unwrap_or_default();
         (perks::wanted(&s.trees, &progress), perks::tags(&s.trees, &progress, all))
     });
-    let has: BTreeSet<String> = player.entity().tags(&*host).unwrap_or_default().into_iter().collect();
+    // Tags that can't be read now are not "no tags": the next settle tries again.
+    let Some(has) = player.entity().tags(&*host) else { return };
+    let has: BTreeSet<String> = has.into_iter().collect();
     for tag in known.iter().filter(|t| !tags.contains(*t) && has.contains(*t)) {
         player.entity().remove_tag(host, tag);
     }

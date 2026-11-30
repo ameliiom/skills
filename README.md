@@ -5,10 +5,12 @@ Skill trees for [Horizon](https://playhorizon.dev) (Minecraft: Java Edition 26.3
 ## How it plays
 - **Press `K`** to open the skills screen. It is built like the advancements screen: one tab per tree, framed skills joined by lines, and the tree's level, experience bar and points at the top.
 - **Gold frame**: unlocked. **Light frame**: next in line (one click unlocks it when you have the points). **Dark**: needs the skill before it.
+- **Click a bought skill** to switch it off (grey: its points stay spent, the skills after it stay open), and again to switch it on. Every comfort other mods add to the trees switches off here, so they need no switches of their own.
 - **Hover a skill** to see what it gives, as the game says it on items (`+2 Max Health`, `+10% Block Break Speed`), and what it costs.
 - **Every level is one point** for that tree. When a tree levels up, a toast appears in the game's toast corner. There is no chat line and no command.
 - **Friends earn alike**: whatever experience you earn, every other player within 32 blocks in the same dimension earns the same. The range is in the mod's settings (0 keeps it to you).
-- Perks are attribute modifiers, rebuilt from your progress whenever you join, respawn or unlock. Progress is saved per player in the world (`players/data/<uuid>.skills.json`).
+- **All comforts without levelling** (Options > Mods > Skills): every comfort of every tree with nothing to earn, for a world played without levelling. It applies when the world next opens.
+- Perks are attribute modifiers and player tags, kept in step with your progress every second. Progress is saved per player in the world (`players/data/<uuid>.skills.json`).
 
 ## The five trees
 | Tree | Earns from | Perks |
